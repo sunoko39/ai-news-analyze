@@ -7,7 +7,19 @@
       <div class="meta"><span class="badge">{{ article.get_category_display }}</span><span>重要度 {{ article.importance_score }}</span><span>{{ article.source|default:"source未設定" }}</span>{% if article.published_at %}<span>{{ article.published_at }}</span>{% endif %}</div>
       <p><a href="{{ article.url }}" target="_blank" rel="noreferrer">元記事を開く</a></p>
       {% if article.summary %}<p>{{ article.summary|striptags }}</p>{% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="analyze">
+        <button type="submit">分析する</button>
+      </form>
     </article>
+    {% if article.why_it_matters or article.related_companies %}
+      <article class="item">
+        <h2>分析メモ</h2>
+        <div class="meta">{% if article.analyzed_at %}<span>分析 {{ article.analyzed_at }}</span>{% endif %}{% if article.related_companies %}<span>{{ article.related_companies }}</span>{% endif %}</div>
+        {% if article.why_it_matters %}<p>{{ article.why_it_matters }}</p>{% endif %}
+      </article>
+    {% endif %}
     <h2>候補テーマ</h2>
     {% for recommendation in recommendations %}
       <article class="item">

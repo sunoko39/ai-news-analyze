@@ -4,7 +4,7 @@ import re
 import feedparser
 from django.utils import timezone
 
-from .models import Article, FeedSource, Theme
+from .models import Article, Category, FeedSource, Theme
 
 
 def parsed_time_to_datetime(parsed_time):
@@ -100,6 +100,100 @@ def recommend_themes_for_article(article: Article, limit=5):
             recommendations.append({"theme": theme, "score": score, "reasons": reasons})
 
     return sorted(recommendations, key=lambda item: (-item["score"], item["theme"].name))[:limit]
+
+
+def analyze_article_locally(article: Article):
+    text = " ".join([article.title, article.summary, article.source]).lower()
+    category, category_reason = _guess_category(text)
+    companies = _extract_related_companies(article)
+    importance_score = _guess_importance_score(text, companies)
+
+    article.category = category
+    article.importance_score = importance_score
+    article.related_companies = ", ".join(companies)
+    article.why_it_matters = _build_why_it_matters(article, category_reason, companies)
+    article.analyzed_at = timezone.now()
+    article.save(
+        update_fields=[
+            "category",
+            "importance_score",
+            "related_companies",
+            "why_it_matters",
+            "analyzed_at",
+        ]
+    )
+    return article
+
+
+def _guess_category(text):
+    category_keywords = {
+        Category.AI: ["ai", "人工知能", "生成ai", "推論", "llm", "claude", "openai"],
+        Category.SEMICONDUCTOR: ["半導体", "tsmc", "nvidia", "チップ", "gpu", "製造"],
+        Category.DEFENSE: ["防衛", "安全保障", "軍事", "ミサイル"],
+        Category.ENERGY: ["電力", "エネルギー", "原発", "再エネ", "送電"],
+        Category.ECONOMY: ["経済", "金利", "円安", "円高", "賃上げ", "インフレ"],
+        Category.POLITICS: ["政府", "選挙", "政策", "議会", "米中"],
+        Category.GAME: ["ゲーム", "任天堂", "sony", "playstation"],
+        Category.VR_AR: ["vr", "ar", "xr", "vision pro"],
+        Category.TRAVEL: ["旅行", "観光", "ホテル", "航空"],
+        Category.AV: ["テレビ", "家電", "av", "オーディオ"],
+    }
+    for category, keywords in category_keywords.items():
+        matched = [keyword for keyword in keywords if keyword in text]
+        if matched:
+            return category, "カテゴリ語: " + ", ".join(matched[:3])
+    return Category.OTHER, "明確なカテゴリ語は未検出"
+
+
+def _extract_related_companies(article):
+    text = " ".join([article.title, article.summary]).lower()
+    candidates = set()
+
+    known_companies = [
+        "Apple",
+        "AMD",
+        "Anthropic",
+        "Arm",
+        "ASML",
+        "Google",
+        "Intel",
+        "Meta",
+        "Microsoft",
+        "NVIDIA",
+        "OpenAI",
+        "Qualcomm",
+        "Samsung",
+        "Sony",
+        "TSMC",
+    ]
+    for company in known_companies:
+        if company.lower() in text:
+            candidates.add(company)
+
+    for theme in Theme.objects.exclude(related_companies=""):
+        for company in [item.strip() for item in theme.related_companies.split(",") if item.strip()]:
+            if company.lower() in text:
+                candidates.add(company)
+
+    return sorted(candidates)[:8]
+
+
+def _guess_importance_score(text, companies):
+    score = 3
+    if companies:
+        score += 1
+    high_impact_terms = ["規制", "提携", "買収", "決算", "投資", "量産", "政府", "急増", "撤退"]
+    if any(term in text for term in high_impact_terms):
+        score += 1
+    return min(score, 5)
+
+
+def _build_why_it_matters(article, category_reason, companies):
+    parts = [category_reason]
+    if companies:
+        parts.append("関連企業: " + ", ".join(companies))
+    parts.append("追跡テーマとの紐づけや仮説更新の判断材料になります。")
+    return " / ".join(parts)
 
 
 def _category_matches_theme(category, theme):

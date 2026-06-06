@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from .forms import ArticleForm, FeedSourceForm, HypothesisLogForm, ThemeForm, ThemeLinkForm
 from .models import Article, FeedSource, HypothesisLog, Theme, ThemeLink
-from .services import import_feed_source, recommend_themes_for_article
+from .services import analyze_article_locally, import_feed_source, recommend_themes_for_article
 
 
 def today(request):
@@ -31,6 +31,10 @@ def article_detail(request, article_id):
     article = get_object_or_404(Article.objects.prefetch_related("theme_links__theme"), pk=article_id)
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "analyze":
+            analyze_article_locally(article)
+            messages.success(request, "記事を分析しました。")
+            return redirect("article_detail", article_id=article.id)
         if action == "quick_link":
             theme = get_object_or_404(Theme, pk=request.POST.get("theme_id"))
             try:

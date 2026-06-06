@@ -41,6 +41,9 @@ class Article(models.Model):
     summary = models.TextField(blank=True)
     category = models.CharField(max_length=40, choices=Category.choices, default=Category.OTHER)
     importance_score = models.PositiveSmallIntegerField(default=3)
+    related_companies = models.CharField(max_length=300, blank=True)
+    why_it_matters = models.TextField(blank=True)
+    analyzed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

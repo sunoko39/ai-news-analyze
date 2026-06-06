@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import Article, Category, Theme, ThemeLink
-from .services import recommend_themes_for_article
+from .services import analyze_article_locally, recommend_themes_for_article
 
 
 class ThemeRecommendationTests(TestCase):
@@ -60,3 +60,39 @@ class ArticleDetailTests(TestCase):
 
         self.assertRedirects(response, reverse("article_detail", args=[article.id]))
         self.assertTrue(ThemeLink.objects.filter(article=article, theme=theme, relevance_score=5).exists())
+
+    def test_analyze_action_updates_article_analysis_fields(self):
+        article = Article.objects.create(
+            title="NVIDIAがAI推論向けGPUの量産投資を拡大",
+            url="https://example.com/articles/nvidia-inference",
+            category=Category.OTHER,
+        )
+
+        response = self.client.post(
+            reverse("article_detail", args=[article.id]),
+            {"action": "analyze"},
+        )
+
+        article.refresh_from_db()
+        self.assertRedirects(response, reverse("article_detail", args=[article.id]))
+        self.assertEqual(article.category, Category.AI)
+        self.assertEqual(article.importance_score, 5)
+        self.assertIn("NVIDIA", article.related_companies)
+        self.assertTrue(article.why_it_matters)
+        self.assertIsNotNone(article.analyzed_at)
+
+
+class ArticleAnalysisTests(TestCase):
+    def test_analyze_article_locally_persists_category_companies_and_reason(self):
+        article = Article.objects.create(
+            title="Appleが端末AIの推論機能を強化",
+            url="https://example.com/articles/apple-ai",
+            category=Category.OTHER,
+        )
+
+        analyze_article_locally(article)
+
+        article.refresh_from_db()
+        self.assertEqual(article.category, Category.AI)
+        self.assertIn("Apple", article.related_companies)
+        self.assertIn("追跡テーマ", article.why_it_matters)
