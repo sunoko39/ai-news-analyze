@@ -8,6 +8,24 @@
       <p><a href="{{ article.url }}" target="_blank" rel="noreferrer">元記事を開く</a></p>
       {% if article.summary %}<p>{{ article.summary|striptags }}</p>{% endif %}
     </article>
+    <h2>候補テーマ</h2>
+    {% for recommendation in recommendations %}
+      <article class="item">
+        <strong><a href="{% url 'theme_detail' recommendation.theme.id %}">{{ recommendation.theme.name }}</a></strong>
+        <div class="meta"><span>候補スコア {{ recommendation.score }}</span><span>信頼度 {{ recommendation.theme.confidence }}%</span></div>
+        {% if recommendation.reasons %}<p class="subtle">{{ recommendation.reasons|join:" / " }}</p>{% endif %}
+        <form class="inline-form" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="quick_link">
+          <input type="hidden" name="theme_id" value="{{ recommendation.theme.id }}">
+          <input type="hidden" name="relevance_score" value="{{ recommendation.score }}">
+          <input type="hidden" name="note" value="{{ recommendation.reasons|join:', ' }}">
+          <button class="secondary" type="submit">このテーマに紐づける</button>
+        </form>
+      </article>
+    {% empty %}
+      <div class="empty">候補テーマはまだありません。テーマの説明や関連企業を増やすと候補が出やすくなります。</div>
+    {% endfor %}
     <h2>紐づいたテーマ</h2>
     {% for link in article.theme_links.all %}
       <article class="item">
@@ -23,6 +41,7 @@
     <h2>テーマに紐づける</h2>
     <form method="post">
       {% csrf_token %}
+      <input type="hidden" name="action" value="manual_link">
       {{ form.as_p }}
       <button type="submit">紐づけを保存</button>
     </form>

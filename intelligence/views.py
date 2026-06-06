@@ -4,8 +4,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .forms import ArticleForm, FeedSourceForm, HypothesisLogForm, ThemeForm, ThemeLinkForm
-from .models import Article, FeedSource, HypothesisLog, Theme
-from .services import import_feed_source
+from .models import Article, FeedSource, HypothesisLog, Theme, ThemeLink
+from .services import import_feed_source, recommend_themes_for_article
 
 
 def today(request):
@@ -30,6 +30,20 @@ def today(request):
 def article_detail(request, article_id):
     article = get_object_or_404(Article.objects.prefetch_related("theme_links__theme"), pk=article_id)
     if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "quick_link":
+            theme = get_object_or_404(Theme, pk=request.POST.get("theme_id"))
+            try:
+                ThemeLink.objects.create(
+                    article=article,
+                    theme=theme,
+                    relevance_score=request.POST.get("relevance_score", 3),
+                    note=request.POST.get("note", ""),
+                )
+                messages.success(request, "テーマに紐づけました。")
+            except IntegrityError:
+                messages.warning(request, "そのテーマは既に紐づいています。")
+            return redirect("article_detail", article_id=article.id)
         form = ThemeLinkForm(request.POST)
         if form.is_valid():
             link = form.save(commit=False)
@@ -42,7 +56,15 @@ def article_detail(request, article_id):
             return redirect("article_detail", article_id=article.id)
     else:
         form = ThemeLinkForm()
-    return render(request, "intelligence/article_detail.html", {"article": article, "form": form})
+    return render(
+        request,
+        "intelligence/article_detail.html",
+        {
+            "article": article,
+            "form": form,
+            "recommendations": recommend_themes_for_article(article),
+        },
+    )
 
 
 def feeds(request):
