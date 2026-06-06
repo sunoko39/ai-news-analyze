@@ -1,7 +1,9 @@
 import datetime as dt
+import json
 import re
 
 import feedparser
+from django.conf import settings
 from django.utils import timezone
 
 from .models import Article, Category, FeedSource, Theme, ThemeLink
@@ -109,23 +111,62 @@ def recommend_themes_for_article(article: Article, limit=5):
     return sorted(recommendations, key=lambda item: (-item["score"], item["theme"].name))[:limit]
 
 
-def analyze_article_locally(article: Article):
+def analyze_article(article: Article):
+    if settings.OPENAI_ANALYSIS_ENABLED and settings.OPENAI_API_KEY:
+        try:
+            result = request_openai_article_analysis(article)
+            return apply_article_analysis(
+                article,
+                result,
+                provider="openai",
+                model=settings.OPENAI_ANALYSIS_MODEL,
+            )
+        except Exception as exc:
+            return analyze_article_locally(article, analysis_error=str(exc)[:1000])
+    return analyze_article_locally(article)
+
+
+def analyze_article_locally(article: Article, analysis_error=""):
     text = " ".join([article.title, article.summary, article.source]).lower()
     category, category_reason = _guess_category(text)
     companies = _extract_related_companies(article)
     importance_score = _guess_importance_score(text, companies)
 
-    article.category = category
-    article.importance_score = importance_score
-    article.related_companies = ", ".join(companies)
-    article.why_it_matters = _build_why_it_matters(article, category_reason, companies)
+    return apply_article_analysis(
+        article,
+        {
+            "summary": article.summary,
+            "category": category,
+            "importance_score": importance_score,
+            "related_companies": companies,
+            "why_it_matters": _build_why_it_matters(article, category_reason, companies),
+        },
+        provider="local",
+        model="rules",
+        analysis_error=analysis_error,
+    )
+
+
+def apply_article_analysis(article: Article, result, provider, model="", analysis_error=""):
+    article.summary = _clean_text(result.get("summary", article.summary))[:1200]
+    article.category = _valid_category(result.get("category", article.category))
+    article.importance_score = _valid_importance_score(result.get("importance_score", article.importance_score))
+    article.related_companies = ", ".join(_valid_string_list(result.get("related_companies", [])))[:300]
+    article.why_it_matters = _clean_text(result.get("why_it_matters", article.why_it_matters))[:1200]
+    article.analysis_provider = provider
+    article.analysis_model = model
+    article.analysis_error = analysis_error
     article.analyzed_at = timezone.now()
     article.save(
         update_fields=[
+            "summary",
             "category",
             "importance_score",
             "related_companies",
             "why_it_matters",
+            "analysis_provider",
+            "analysis_model",
+            "analysis_error",
             "analyzed_at",
         ]
     )
@@ -135,8 +176,57 @@ def analyze_article_locally(article: Article):
 def analyze_articles(articles):
     analyzed = []
     for article in articles:
-        analyzed.append(analyze_article_locally(article))
+        analyzed.append(analyze_article(article))
     return analyzed
+
+
+def request_openai_article_analysis(article: Article):
+    try:
+        from openai import OpenAI
+    except ImportError as exc:
+        raise RuntimeError("openai package is not installed") from exc
+
+    categories = ", ".join(choice[0] for choice in Category.choices)
+    themes = list(Theme.objects.values("name", "current_hypothesis", "related_companies")[:20])
+    prompt = {
+        "title": article.title,
+        "url": article.url,
+        "source": article.source,
+        "published_at": article.published_at.isoformat() if article.published_at else "",
+        "existing_summary": article.summary[:1200],
+        "allowed_categories": categories,
+        "tracked_themes": themes,
+    }
+    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    response = client.responses.create(
+        model=settings.OPENAI_ANALYSIS_MODEL,
+        reasoning={"effort": "low"},
+        text={"format": {"type": "json_object"}},
+        input=[
+            {
+                "role": "developer",
+                "content": (
+                    "You analyze news for a personal hypothesis-tracking OS. "
+                    "Return only JSON with keys: summary, category, importance_score, "
+                    "related_companies, why_it_matters, related_themes. "
+                    "category must be one of the allowed category values. "
+                    "importance_score must be an integer from 1 to 5. "
+                    "Write summary and why_it_matters in Japanese."
+                ),
+            },
+            {
+                "role": "user",
+                "content": "Analyze this article JSON:\n" + json.dumps(prompt, ensure_ascii=False),
+            },
+        ],
+    )
+    output_text = getattr(response, "output_text", "")
+    if not output_text:
+        raise RuntimeError("OpenAI response did not include output_text")
+    result = json.loads(output_text)
+    if not isinstance(result, dict):
+        raise RuntimeError("OpenAI response JSON was not an object")
+    return result
 
 
 def analyze_pending_articles(limit=30):
@@ -240,6 +330,30 @@ def _build_why_it_matters(article, category_reason, companies):
         parts.append("関連企業: " + ", ".join(companies))
     parts.append("追跡テーマとの紐づけや仮説更新の判断材料になります。")
     return " / ".join(parts)
+
+
+def _clean_text(value):
+    return str(value or "").strip()
+
+
+def _valid_category(value):
+    allowed = {choice[0] for choice in Category.choices}
+    return value if value in allowed else Category.OTHER
+
+
+def _valid_importance_score(value):
+    try:
+        return min(max(int(value), 1), 5)
+    except (TypeError, ValueError):
+        return 3
+
+
+def _valid_string_list(value):
+    if isinstance(value, str):
+        value = [item.strip() for item in value.split(",")]
+    if not isinstance(value, list):
+        return []
+    return [_clean_text(item)[:80] for item in value if _clean_text(item)][:8]
 
 
 def _category_matches_theme(category, theme):

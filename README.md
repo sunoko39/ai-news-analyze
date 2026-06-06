@@ -129,6 +129,16 @@ python manage.py import_rss --all --no-analyze
 
 ## 記事分析とテーマ紐づけ
 
+OpenAI APIを使う場合は `.env` に以下を設定します。
+
+```bash
+OPENAI_API_KEY=<your-api-key>
+OPENAI_ANALYSIS_MODEL=gpt-5.5
+OPENAI_ANALYSIS_ENABLED=True
+```
+
+`OPENAI_API_KEY` が未設定の場合やAPI分析に失敗した場合は、ローカルルール分析へフォールバックします。
+
 未分析の記事をまとめて分析する場合:
 
 ```bash

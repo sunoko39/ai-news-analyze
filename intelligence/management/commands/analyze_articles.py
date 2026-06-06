@@ -5,7 +5,7 @@ from intelligence.services import analyze_articles
 
 
 class Command(BaseCommand):
-    help = "Analyze articles locally and persist category, importance, companies, and why-it-matters notes."
+    help = "Analyze articles and persist category, importance, companies, and why-it-matters notes."
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=30)

@@ -33,7 +33,7 @@
           <div class="meta">
             <span class="badge">{{ article.get_category_display }}</span>
             <span>重要度 {{ article.importance_score }}</span>
-            {% if article.analyzed_at %}<span>分析済み</span>{% else %}<span>未分析</span>{% endif %}
+            {% if article.analyzed_at %}<span>{{ article.analysis_provider }}分析済み</span>{% else %}<span>未分析</span>{% endif %}
           </div>
           <h3><a href="{% url 'article_detail' article.id %}">{{ article.title }}</a></h3>
           {% if article.why_it_matters %}<p>{{ article.why_it_matters }}</p>{% elif article.summary %}<p>{{ article.summary|striptags|truncatechars:180 }}</p>{% endif %}
@@ -50,7 +50,7 @@
             <span class="badge">{{ article.get_category_display }}</span>
             <span>重要度 {{ article.importance_score }}</span>
             <span>{{ article.source|default:"source未設定" }}</span>
-            {% if article.analyzed_at %}<span>分析済み</span>{% else %}<span>未分析</span>{% endif %}
+            {% if article.analyzed_at %}<span>{{ article.analysis_provider }}分析済み</span>{% else %}<span>未分析</span>{% endif %}
             {% for link in article.theme_links.all %}<span>{{ link.theme.name }}</span>{% endfor %}
           </div>
           <h3><a href="{% url 'article_detail' article.id %}">{{ article.title }}</a></h3>

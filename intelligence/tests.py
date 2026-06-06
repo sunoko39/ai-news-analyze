@@ -1,11 +1,12 @@
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Article, Category, FeedSource, Theme, ThemeLink
-from .services import analyze_article_locally, analyze_articles, link_pending_theme_recommendations, link_recommended_themes, recommend_themes_for_article
+from .services import analyze_article, analyze_article_locally, analyze_articles, link_pending_theme_recommendations, link_recommended_themes, recommend_themes_for_article
 
 
 class ThemeRecommendationTests(TestCase):
@@ -42,6 +43,7 @@ class ThemeRecommendationTests(TestCase):
         self.assertEqual(recommendations, [])
 
 
+@override_settings(OPENAI_API_KEY="", OPENAI_ANALYSIS_ENABLED=False)
 class ArticleDetailTests(TestCase):
     def test_quick_link_creates_theme_link(self):
         article = Article.objects.create(
@@ -85,6 +87,7 @@ class ArticleDetailTests(TestCase):
         self.assertIsNotNone(article.analyzed_at)
 
 
+@override_settings(OPENAI_API_KEY="", OPENAI_ANALYSIS_ENABLED=False)
 class ArticleAnalysisTests(TestCase):
     def test_analyze_article_locally_persists_category_companies_and_reason(self):
         article = Article.objects.create(
@@ -99,6 +102,49 @@ class ArticleAnalysisTests(TestCase):
         self.assertEqual(article.category, Category.AI)
         self.assertIn("Apple", article.related_companies)
         self.assertIn("追跡テーマ", article.why_it_matters)
+        self.assertEqual(article.analysis_provider, "local")
+
+    @override_settings(OPENAI_API_KEY="test-key", OPENAI_ANALYSIS_ENABLED=True, OPENAI_ANALYSIS_MODEL="gpt-5.5")
+    def test_analyze_article_uses_openai_result_when_available(self):
+        article = Article.objects.create(
+            title="OpenAIがAIニュース分析を強化",
+            url="https://example.com/articles/openai-analysis",
+            category=Category.OTHER,
+        )
+        result = {
+            "summary": "OpenAIの分析能力強化に関するニュース。",
+            "category": Category.AI,
+            "importance_score": 4,
+            "related_companies": ["OpenAI"],
+            "why_it_matters": "AIニュース分類の精度に関わるため。",
+        }
+
+        with patch("intelligence.services.request_openai_article_analysis", return_value=result):
+            analyze_article(article)
+
+        article.refresh_from_db()
+        self.assertEqual(article.analysis_provider, "openai")
+        self.assertEqual(article.analysis_model, "gpt-5.5")
+        self.assertEqual(article.category, Category.AI)
+        self.assertEqual(article.importance_score, 4)
+        self.assertEqual(article.related_companies, "OpenAI")
+        self.assertEqual(article.analysis_error, "")
+
+    @override_settings(OPENAI_API_KEY="test-key", OPENAI_ANALYSIS_ENABLED=True)
+    def test_analyze_article_falls_back_to_local_on_openai_error(self):
+        article = Article.objects.create(
+            title="NVIDIAがAI推論投資を拡大",
+            url="https://example.com/articles/openai-fallback",
+            category=Category.OTHER,
+        )
+
+        with patch("intelligence.services.request_openai_article_analysis", side_effect=RuntimeError("API unavailable")):
+            analyze_article(article)
+
+        article.refresh_from_db()
+        self.assertEqual(article.analysis_provider, "local")
+        self.assertIn("API unavailable", article.analysis_error)
+        self.assertIn("NVIDIA", article.related_companies)
 
 
 class ThemeLinkRecommendationTests(TestCase):
@@ -134,6 +180,7 @@ class ThemeLinkRecommendationTests(TestCase):
         self.assertTrue(ThemeLink.objects.filter(article=article, theme=theme).exists())
 
 
+@override_settings(OPENAI_API_KEY="", OPENAI_ANALYSIS_ENABLED=False)
 class TodayWorkflowTests(TestCase):
     def test_analyze_pending_action_analyzes_unanalyzed_articles(self):
         article = Article.objects.create(
@@ -150,6 +197,7 @@ class TodayWorkflowTests(TestCase):
         self.assertIn("TSMC", article.related_companies)
 
 
+@override_settings(OPENAI_API_KEY="", OPENAI_ANALYSIS_ENABLED=False)
 class FeedImportWorkflowTests(TestCase):
     def test_import_feed_source_returns_created_articles_for_auto_analysis(self):
         source = FeedSource.objects.create(
@@ -173,6 +221,7 @@ class FeedImportWorkflowTests(TestCase):
         self.assertIn("OpenAI", article.related_companies)
 
 
+@override_settings(OPENAI_API_KEY="", OPENAI_ANALYSIS_ENABLED=False)
 class AnalyzeArticlesCommandTests(TestCase):
     def test_analyze_articles_command_analyzes_pending_articles(self):
         article = Article.objects.create(

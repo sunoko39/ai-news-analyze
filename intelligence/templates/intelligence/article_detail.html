@@ -21,8 +21,9 @@
     {% if article.why_it_matters or article.related_companies %}
       <article class="item">
         <h2>分析メモ</h2>
-        <div class="meta">{% if article.analyzed_at %}<span>分析 {{ article.analyzed_at }}</span>{% endif %}{% if article.related_companies %}<span>{{ article.related_companies }}</span>{% endif %}</div>
+        <div class="meta">{% if article.analyzed_at %}<span>分析 {{ article.analyzed_at }}</span>{% endif %}<span>{{ article.analysis_provider }}{% if article.analysis_model %}: {{ article.analysis_model }}{% endif %}</span>{% if article.related_companies %}<span>{{ article.related_companies }}</span>{% endif %}</div>
         {% if article.why_it_matters %}<p>{{ article.why_it_matters }}</p>{% endif %}
+        {% if article.analysis_error %}<p class="subtle">API分析は失敗したため、ローカル分析を使いました: {{ article.analysis_error }}</p>{% endif %}
       </article>
     {% endif %}
     <h2>候補テーマ</h2>

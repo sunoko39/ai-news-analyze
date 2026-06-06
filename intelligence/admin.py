@@ -12,8 +12,8 @@ class FeedSourceAdmin(admin.ModelAdmin):
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
-    list_display = ("title", "source", "category", "importance_score", "related_companies", "analyzed_at", "published_at")
-    list_filter = ("category", "source", "source_feed", "analyzed_at")
+    list_display = ("title", "source", "category", "importance_score", "analysis_provider", "analysis_model", "related_companies", "analyzed_at", "published_at")
+    list_filter = ("category", "source", "source_feed", "analysis_provider", "analyzed_at")
     search_fields = ("title", "summary", "url", "related_companies", "why_it_matters")
 
 

@@ -44,6 +44,9 @@ class Article(models.Model):
     related_companies = models.CharField(max_length=300, blank=True)
     why_it_matters = models.TextField(blank=True)
     analyzed_at = models.DateTimeField(null=True, blank=True)
+    analysis_provider = models.CharField(max_length=40, default="local")
+    analysis_model = models.CharField(max_length=80, blank=True)
+    analysis_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

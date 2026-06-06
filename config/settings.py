@@ -35,6 +35,10 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
 
+OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
+OPENAI_ANALYSIS_MODEL = os.environ.get('OPENAI_ANALYSIS_MODEL', 'gpt-5.5')
+OPENAI_ANALYSIS_ENABLED = os.environ.get('OPENAI_ANALYSIS_ENABLED', 'True') == 'True'
+
 
 # Application definition
 
