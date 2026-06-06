@@ -1,0 +1,16 @@
+{% extends "intelligence/base.html" %}
+{% block content %}
+<h1>Weekly Review</h1>
+<div class="grid">
+  <section class="stack">
+    <h2>今週の重要ニュース候補</h2>
+    {% for article in articles %}
+      <article class="item"><div class="meta"><span class="badge">{{ article.get_category_display }}</span><span>重要度 {{ article.importance_score }}</span></div><strong>{{ article.title }}</strong>{% if article.summary %}<p>{{ article.summary }}</p>{% endif %}</article>
+    {% empty %}<div class="empty">直近7日の記事がありません。</div>{% endfor %}
+  </section>
+  <aside class="stack">
+    <div class="panel"><h2>確認対象テーマ</h2>{% for theme in active_themes %}<div class="item"><strong>{{ theme.name }}</strong><div class="meta"><span>信頼度 {{ theme.confidence }}%</span>{% if theme.review_due_at %}<span>{{ theme.review_due_at }}</span>{% endif %}</div></div>{% empty %}<div class="empty">テーマがありません。</div>{% endfor %}</div>
+    <div class="panel"><h2>今週の仮説ログ</h2>{% for log in logs %}<div class="item"><strong>{{ log.theme.name }}</strong><p>{{ log.hypothesis }}</p></div>{% empty %}<div class="empty">今週のログはまだありません。</div>{% endfor %}</div>
+  </aside>
+</div>
+{% endblock %}

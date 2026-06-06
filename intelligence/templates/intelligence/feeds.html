@@ -1,0 +1,39 @@
+{% extends "intelligence/base.html" %}
+{% block content %}
+<h1>Feeds</h1>
+<div class="grid">
+  <section class="stack">
+    <div class="panel">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="fetch_all">
+        <button type="submit">有効RSSをまとめて取得</button>
+      </form>
+    </div>
+    {% for source in sources %}
+      <article class="item">
+        <div class="meta"><span class="badge">{{ source.get_category_hint_display }}</span><span>{% if source.enabled %}有効{% else %}無効{% endif %}</span>{% if source.last_fetched_at %}<span>最終取得 {{ source.last_fetched_at }}</span>{% endif %}</div>
+        <h2>{{ source.name }}</h2>
+        <p><a href="{{ source.url }}" target="_blank" rel="noreferrer">{{ source.url }}</a></p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="fetch">
+          <input type="hidden" name="source_id" value="{{ source.id }}">
+          <button type="submit">このRSSを取得</button>
+        </form>
+      </article>
+    {% empty %}
+      <div class="empty">RSSソースがありません。</div>
+    {% endfor %}
+  </section>
+  <aside class="panel">
+    <h2>RSSソースを追加</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create">
+      {{ form.as_p }}
+      <button type="submit">ソースを保存</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

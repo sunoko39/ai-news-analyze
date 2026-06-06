@@ -1,0 +1,62 @@
+{% extends "intelligence/base.html" %}
+{% block content %}
+<h1>Today</h1>
+<div class="grid">
+  <section class="stack">
+    <div class="panel">
+      <h2>手動で記事を追加</h2>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">記事を保存</button>
+      </form>
+    </div>
+    <div class="stack">
+      <h2>最近の記事</h2>
+      {% for article in articles %}
+        <article class="item">
+          <div class="meta">
+            <span class="badge">{{ article.get_category_display }}</span>
+            <span>重要度 {{ article.importance_score }}</span>
+            <span>{{ article.source|default:"source未設定" }}</span>
+            {% for link in article.theme_links.all %}<span>{{ link.theme.name }}</span>{% endfor %}
+          </div>
+          <h3><a href="{% url 'article_detail' article.id %}">{{ article.title }}</a></h3>
+          {% if article.summary %}<p>{{ article.summary|striptags|truncatechars:240 }}</p>{% endif %}
+        </article>
+      {% empty %}
+        <div class="empty">まだ記事がありません。FeedsでRSSを登録するか、URLを1本入れてください。</div>
+      {% endfor %}
+    </div>
+  </section>
+  <aside class="stack">
+    <div class="panel">
+      <h2>RSSソース</h2>
+      <div class="stack">
+        {% for source in feed_sources %}
+          <div class="item">
+            <strong>{{ source.name }}</strong>
+            <div class="meta"><span>{{ source.get_category_hint_display }}</span>{% if source.last_fetched_at %}<span>{{ source.last_fetched_at }}</span>{% endif %}</div>
+          </div>
+        {% empty %}
+          <div class="empty">RSSソース未登録です。</div>
+        {% endfor %}
+      </div>
+      <p><a class="button" href="{% url 'feeds' %}">Feedsを管理</a></p>
+    </div>
+    <div class="panel">
+      <h2>追跡中テーマ</h2>
+      <div class="stack">
+        {% for theme in themes %}
+          <div class="item">
+            <strong><a href="{% url 'theme_detail' theme.id %}">{{ theme.name }}</a></strong>
+            <div class="meta"><span>信頼度 {{ theme.confidence }}%</span>{% if theme.review_due_at %}<span>確認 {{ theme.review_due_at }}</span>{% endif %}</div>
+          </div>
+        {% empty %}
+          <div class="empty">テーマを10個だけ作るところから始めます。</div>
+        {% endfor %}
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

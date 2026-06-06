@@ -1,0 +1,41 @@
+{% extends "intelligence/base.html" %}
+{% block content %}
+<h1>{{ theme.name }}</h1>
+<div class="grid">
+  <section class="stack">
+    <article class="item">
+      <div class="meta"><span>信頼度 {{ theme.confidence }}%</span><span>{{ theme.related_companies|default:"関連企業未設定" }}</span>{% if theme.review_due_at %}<span>確認 {{ theme.review_due_at }}</span>{% endif %}</div>
+      {% if theme.description %}<p>{{ theme.description }}</p>{% endif %}
+      {% if theme.current_hypothesis %}<h2>現在の仮説</h2><p>{{ theme.current_hypothesis }}</p>{% endif %}
+    </article>
+    <h2>仮説ログ</h2>
+    {% for log in theme.hypothesis_logs.all %}
+      <article class="item">
+        <div class="meta"><span>{{ log.created_at }}</span><span>信頼度 {{ log.confidence }}%</span>{% if log.review_due_at %}<span>確認 {{ log.review_due_at }}</span>{% endif %}</div>
+        <p>{{ log.hypothesis }}</p>
+        {% if log.result_note %}<p>{{ log.result_note }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="empty">仮説ログはまだありません。</div>
+    {% endfor %}
+  <h2>関連ニュース</h2>
+    {% for link in theme.theme_links.all %}
+      <article class="item">
+        <strong><a href="{% url 'article_detail' link.article.id %}">{{ link.article.title }}</a></strong>
+        <div class="meta"><span>関連度 {{ link.relevance_score }}</span><span>{{ link.article.source }}</span></div>
+        {% if link.note %}<p>{{ link.note }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="empty">関連ニュースはまだありません。</div>
+    {% endfor %}
+  </section>
+  <aside class="panel">
+    <h2>仮説を更新</h2>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">ログを追加</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

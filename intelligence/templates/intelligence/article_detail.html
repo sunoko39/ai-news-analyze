@@ -1,0 +1,31 @@
+{% extends "intelligence/base.html" %}
+{% block content %}
+<h1>{{ article.title }}</h1>
+<div class="grid">
+  <section class="stack">
+    <article class="item">
+      <div class="meta"><span class="badge">{{ article.get_category_display }}</span><span>重要度 {{ article.importance_score }}</span><span>{{ article.source|default:"source未設定" }}</span>{% if article.published_at %}<span>{{ article.published_at }}</span>{% endif %}</div>
+      <p><a href="{{ article.url }}" target="_blank" rel="noreferrer">元記事を開く</a></p>
+      {% if article.summary %}<p>{{ article.summary|striptags }}</p>{% endif %}
+    </article>
+    <h2>紐づいたテーマ</h2>
+    {% for link in article.theme_links.all %}
+      <article class="item">
+        <strong><a href="{% url 'theme_detail' link.theme.id %}">{{ link.theme.name }}</a></strong>
+        <div class="meta"><span>関連度 {{ link.relevance_score }}</span></div>
+        {% if link.note %}<p>{{ link.note }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="empty">まだテーマに紐づいていません。</div>
+    {% endfor %}
+  </section>
+  <aside class="panel">
+    <h2>テーマに紐づける</h2>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">紐づけを保存</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}
