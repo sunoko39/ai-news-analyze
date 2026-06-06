@@ -119,7 +119,29 @@ python manage.py import_rss "https://example.com/feed.xml" --source "Source Name
 python manage.py import_rss --all
 ```
 
+新規記事は取り込み後にローカル分析されます。分析を止めたい場合:
+
+```bash
+python manage.py import_rss --all --no-analyze
+```
+
 画面からも `/feeds/` でRSSソース登録・取得ができます。
+
+## 記事分析とテーマ紐づけ
+
+未分析の記事をまとめて分析する場合:
+
+```bash
+python manage.py analyze_articles
+```
+
+未紐づけ記事に対して、高確度の候補テーマをまとめて紐づける場合:
+
+```bash
+python manage.py link_theme_recommendations
+```
+
+画面では `/` の「今日の処理キュー」から、未分析の一括分析と高確度候補の一括紐づけができます。
 
 ## 主な画面
 
