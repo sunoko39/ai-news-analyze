@@ -4,6 +4,8 @@
 <div class="grid">
   <section class="stack">
     <div class="panel">
+      <h2>RSS取得</h2>
+      <p class="subtle">新規記事は取得後に自動でローカル分析されます。</p>
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="action" value="fetch_all">

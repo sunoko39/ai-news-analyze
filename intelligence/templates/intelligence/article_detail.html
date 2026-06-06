@@ -12,6 +12,11 @@
         <input type="hidden" name="action" value="analyze">
         <button type="submit">分析する</button>
       </form>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="link_recommendations">
+        <button class="secondary" type="submit">高確度候補を紐づける</button>
+      </form>
     </article>
     {% if article.why_it_matters or article.related_companies %}
       <article class="item">

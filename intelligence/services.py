@@ -4,7 +4,7 @@ import re
 import feedparser
 from django.utils import timezone
 
-from .models import Article, Category, FeedSource, Theme
+from .models import Article, Category, FeedSource, Theme, ThemeLink
 
 
 def parsed_time_to_datetime(parsed_time):
@@ -17,6 +17,7 @@ def import_feed_source(source: FeedSource, limit=30):
     parsed = feedparser.parse(source.url)
     created = 0
     skipped = 0
+    created_articles = []
 
     for entry in parsed.entries[:limit]:
         title = getattr(entry, "title", "").strip()
@@ -27,7 +28,7 @@ def import_feed_source(source: FeedSource, limit=30):
 
         published_at = parsed_time_to_datetime(getattr(entry, "published_parsed", None))
         summary = getattr(entry, "summary", "") or getattr(entry, "description", "") or ""
-        _, was_created = Article.objects.get_or_create(
+        article, was_created = Article.objects.get_or_create(
             url=url,
             defaults={
                 "title": title[:300],
@@ -40,12 +41,18 @@ def import_feed_source(source: FeedSource, limit=30):
         )
         if was_created:
             created += 1
+            created_articles.append(article)
         else:
             skipped += 1
 
     source.last_fetched_at = timezone.now()
     source.save(update_fields=["last_fetched_at", "updated_at"])
-    return {"created": created, "skipped": skipped, "feed_title": parsed.feed.get("title", source.name)}
+    return {
+        "created": created,
+        "skipped": skipped,
+        "feed_title": parsed.feed.get("title", source.name),
+        "created_articles": created_articles,
+    }
 
 
 def import_feed_url(feed_url, source_name="", category_hint="other", limit=30):
@@ -123,6 +130,45 @@ def analyze_article_locally(article: Article):
         ]
     )
     return article
+
+
+def analyze_articles(articles):
+    analyzed = []
+    for article in articles:
+        analyzed.append(analyze_article_locally(article))
+    return analyzed
+
+
+def analyze_pending_articles(limit=30):
+    articles = Article.objects.filter(analyzed_at__isnull=True).order_by("-created_at")[:limit]
+    return analyze_articles(articles)
+
+
+def link_recommended_themes(article: Article, min_score=5, max_links=2):
+    created_links = []
+    recommendations = recommend_themes_for_article(article, limit=max_links)
+    for recommendation in recommendations:
+        if recommendation["score"] < min_score:
+            continue
+        link, was_created = ThemeLink.objects.get_or_create(
+            article=article,
+            theme=recommendation["theme"],
+            defaults={
+                "relevance_score": min(recommendation["score"], 5),
+                "note": ", ".join(recommendation["reasons"])[:240],
+            },
+        )
+        if was_created:
+            created_links.append(link)
+    return created_links
+
+
+def link_pending_theme_recommendations(limit=30, min_score=5):
+    articles = Article.objects.filter(theme_links__isnull=True).order_by("-importance_score", "-created_at")[:limit]
+    created_links = []
+    for article in articles:
+        created_links.extend(link_recommended_themes(article, min_score=min_score))
+    return created_links
 
 
 def _guess_category(text):

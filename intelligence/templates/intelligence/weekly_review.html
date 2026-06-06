@@ -5,10 +5,20 @@
   <section class="stack">
     <h2>今週の重要ニュース候補</h2>
     {% for article in articles %}
-      <article class="item"><div class="meta"><span class="badge">{{ article.get_category_display }}</span><span>重要度 {{ article.importance_score }}</span></div><strong>{{ article.title }}</strong>{% if article.summary %}<p>{{ article.summary }}</p>{% endif %}</article>
+      <article class="item">
+        <div class="meta">
+          <span class="badge">{{ article.get_category_display }}</span>
+          <span>重要度 {{ article.importance_score }}</span>
+          {% if article.related_companies %}<span>{{ article.related_companies }}</span>{% endif %}
+          {% for link in article.theme_links.all %}<span>{{ link.theme.name }}</span>{% endfor %}
+        </div>
+        <strong><a href="{% url 'article_detail' article.id %}">{{ article.title }}</a></strong>
+        {% if article.why_it_matters %}<p>{{ article.why_it_matters }}</p>{% elif article.summary %}<p>{{ article.summary|striptags|truncatechars:260 }}</p>{% endif %}
+      </article>
     {% empty %}<div class="empty">直近7日の記事がありません。</div>{% endfor %}
   </section>
   <aside class="stack">
+    <div class="panel"><h2>紐づけ待ち</h2>{% for article in unlinked_articles %}<div class="item"><strong><a href="{% url 'article_detail' article.id %}">{{ article.title }}</a></strong><div class="meta"><span class="badge">{{ article.get_category_display }}</span><span>重要度 {{ article.importance_score }}</span></div></div>{% empty %}<div class="empty">今週の紐づけ待ちはありません。</div>{% endfor %}</div>
     <div class="panel"><h2>確認対象テーマ</h2>{% for theme in active_themes %}<div class="item"><strong>{{ theme.name }}</strong><div class="meta"><span>信頼度 {{ theme.confidence }}%</span>{% if theme.review_due_at %}<span>{{ theme.review_due_at }}</span>{% endif %}</div></div>{% empty %}<div class="empty">テーマがありません。</div>{% endfor %}</div>
     <div class="panel"><h2>今週の仮説ログ</h2>{% for log in logs %}<div class="item"><strong>{{ log.theme.name }}</strong><p>{{ log.hypothesis }}</p></div>{% empty %}<div class="empty">今週のログはまだありません。</div>{% endfor %}</div>
   </aside>

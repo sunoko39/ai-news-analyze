@@ -8,8 +8,39 @@
       <form method="post">
         {% csrf_token %}
         {{ form.as_p }}
+        <p><label><input type="checkbox" name="analyze_now" value="1"> 保存後すぐ分析する</label></p>
         <button type="submit">記事を保存</button>
       </form>
+    </div>
+    <div class="panel">
+      <h2>今日の処理キュー</h2>
+      <div class="meta"><span>未分析 {{ pending_analysis_count }}件</span><span>テーマ未紐づけ {{ unlinked_count }}件</span></div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="analyze_pending">
+        <button type="submit">未分析をまとめて分析</button>
+      </form>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="link_pending">
+        <button class="secondary" type="submit">高確度候補をまとめて紐づけ</button>
+      </form>
+    </div>
+    <div class="stack">
+      <h2>テーマ未紐づけ</h2>
+      {% for article in unlinked_articles %}
+        <article class="item">
+          <div class="meta">
+            <span class="badge">{{ article.get_category_display }}</span>
+            <span>重要度 {{ article.importance_score }}</span>
+            {% if article.analyzed_at %}<span>分析済み</span>{% else %}<span>未分析</span>{% endif %}
+          </div>
+          <h3><a href="{% url 'article_detail' article.id %}">{{ article.title }}</a></h3>
+          {% if article.why_it_matters %}<p>{{ article.why_it_matters }}</p>{% elif article.summary %}<p>{{ article.summary|striptags|truncatechars:180 }}</p>{% endif %}
+        </article>
+      {% empty %}
+        <div class="empty">テーマ未紐づけの記事はありません。</div>
+      {% endfor %}
     </div>
     <div class="stack">
       <h2>最近の記事</h2>
@@ -19,10 +50,11 @@
             <span class="badge">{{ article.get_category_display }}</span>
             <span>重要度 {{ article.importance_score }}</span>
             <span>{{ article.source|default:"source未設定" }}</span>
+            {% if article.analyzed_at %}<span>分析済み</span>{% else %}<span>未分析</span>{% endif %}
             {% for link in article.theme_links.all %}<span>{{ link.theme.name }}</span>{% endfor %}
           </div>
           <h3><a href="{% url 'article_detail' article.id %}">{{ article.title }}</a></h3>
-          {% if article.summary %}<p>{{ article.summary|striptags|truncatechars:240 }}</p>{% endif %}
+          {% if article.why_it_matters %}<p>{{ article.why_it_matters }}</p>{% elif article.summary %}<p>{{ article.summary|striptags|truncatechars:240 }}</p>{% endif %}
         </article>
       {% empty %}
         <div class="empty">まだ記事がありません。FeedsでRSSを登録するか、URLを1本入れてください。</div>
